@@ -13,19 +13,44 @@ final class CaptureCoordinator {
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Relaunch Neptune")
         alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn,
-           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(settingsPane)") {
-            NSWorkspace.shared.open(url)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(settingsPane)") {
+                NSWorkspace.shared.open(url)
+            }
+        case .alertSecondButtonReturn:
+            relaunch()
+        default:
+            break
         }
     }
 
-    private func ensureScreenPermission() -> Bool {
-        if ScreenCapturer.hasPermission { return true }
-        CGRequestScreenCaptureAccess()
+    private func relaunch() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
+            Task { @MainActor in NSApp.terminate(nil) }
+        }
+    }
+
+    private func firstRequest(_ key: String) -> Bool {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: key) { return false }
+        defaults.set(true, forKey: key)
+        return true
+    }
+
+    private func ensureScreenPermission() async -> Bool {
+        if await ScreenCapturer.canCapture() { return true }
+        if firstRequest("requestedScreenAccess") {
+            CGRequestScreenCaptureAccess()
+            return false
+        }
         alert(
             "Neptune needs Screen Recording permission",
-            "Enable Neptune under Privacy & Security → Screen & System Audio Recording, then quit and reopen Neptune.",
+            "Turn on Neptune under Privacy & Security → Screen & System Audio Recording. If it is already on, relaunch Neptune.",
             settingsPane: "Privacy_ScreenCapture"
         )
         return false
@@ -33,23 +58,27 @@ final class CaptureCoordinator {
 
     private func ensurePostEventPermission() -> Bool {
         if CGPreflightPostEventAccess() { return true }
-        CGRequestPostEventAccess()
+        if firstRequest("requestedPostEventAccess") {
+            CGRequestPostEventAccess()
+            return false
+        }
         alert(
             "Neptune needs Accessibility permission",
-            "Scrolling capture scrolls the page for you. Enable Neptune under Privacy & Security → Accessibility, then try again.",
+            "Scrolling capture scrolls the page for you. Turn on Neptune under Privacy & Security → Accessibility. If it is already on, relaunch Neptune.",
             settingsPane: "Privacy_Accessibility"
         )
         return false
     }
 
     private func start(fromMenu: Bool, _ body: @escaping @MainActor () async -> Void) {
-        guard !busy, ensureScreenPermission() else { return }
+        guard !busy else { return }
         busy = true
         ThumbnailPanel.dismiss()
         Task { @MainActor in
+            defer { self.busy = false }
+            guard await self.ensureScreenPermission() else { return }
             if fromMenu { try? await Task.sleep(nanoseconds: 320_000_000) }
             await body()
-            self.busy = false
         }
     }
 

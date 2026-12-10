@@ -8,8 +8,9 @@ struct Shot {
 
 @MainActor
 enum ScreenCapturer {
-    static var hasPermission: Bool {
-        CGPreflightScreenCaptureAccess()
+    static func canCapture() async -> Bool {
+        if CGPreflightScreenCaptureAccess() { return true }
+        return (try? await shareable()) != nil
     }
 
     private static func shareable() async throws -> SCShareableContent {
