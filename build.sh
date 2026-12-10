@@ -25,5 +25,26 @@ if [ ! -f Resources/AppIcon.icns ]; then
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign "${NEPTUNE_SIGN_IDENTITY:--}" "$APP"
+IDENTITY="${NEPTUNE_SIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ] && [ -f .sign-identity ]; then
+  IDENTITY="$(tr -d '[:space:]' < .sign-identity)"
+fi
+if [ -z "$IDENTITY" ]; then
+  IDENTITY="$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')"
+fi
+if [ -z "$IDENTITY" ]; then
+  echo "warning: no Apple Development identity found, signing ad-hoc; macOS will ask for permissions again after every build" >&2
+  IDENTITY="-"
+fi
+codesign --force --sign "$IDENTITY" "$APP"
+
+DMG="build/Neptune.dmg"
+STAGE="$(mktemp -d)"
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+rm -f "$DMG"
+hdiutil create -quiet -volname Neptune -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+rm -rf "$STAGE"
+
 echo "$PWD/$APP"
+echo "$PWD/$DMG"
