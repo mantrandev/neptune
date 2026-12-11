@@ -10,6 +10,7 @@ final class OverlayPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         acceptsMouseMovedEvents = true
+        ignoresMouseEvents = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         setFrame(screen.frame, display: false)
@@ -69,18 +70,16 @@ final class SelectorView: OverlayView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        ctx.setFillColor(CGColor(gray: 0, alpha: 0.32))
         if let selection {
-            ctx.addRect(bounds)
-            ctx.addRect(selection)
-            ctx.fillPath(using: .evenOdd)
-            ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.95))
+            let outline = selection.insetBy(dx: -0.5, dy: -0.5)
+            ctx.setStrokeColor(CGColor(gray: 0, alpha: 0.55))
+            ctx.setLineWidth(3)
+            ctx.stroke(outline)
+            ctx.setStrokeColor(CGColor(gray: 1, alpha: 1))
             ctx.setLineWidth(1)
-            ctx.stroke(selection.insetBy(dx: -0.5, dy: -0.5))
+            ctx.stroke(outline)
             let label = "\(Int(selection.width * scale)) × \(Int(selection.height * scale))"
             drawLabel(label, at: CGPoint(x: selection.minX, y: selection.minY - 24))
-        } else {
-            ctx.fill(bounds)
         }
         if showLens, let mouse, let frozen { drawLens(ctx, at: mouse, image: frozen) }
     }
