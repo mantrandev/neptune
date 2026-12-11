@@ -74,11 +74,15 @@ final class CaptureCoordinator {
         guard !busy else { return }
         busy = true
         ThumbnailPanel.dismiss()
+        let previous = NSWorkspace.shared.frontmostApplication
         Task { @MainActor in
             defer { self.busy = false }
             guard await self.ensureScreenPermission() else { return }
             if fromMenu { try? await Task.sleep(nanoseconds: 320_000_000) }
             await body()
+            if NSApp.isActive, NSApp.keyWindow == nil, let previous, previous != NSRunningApplication.current {
+                previous.activate()
+            }
         }
     }
 

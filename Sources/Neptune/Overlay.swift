@@ -248,6 +248,7 @@ final class AreaSelector {
             }
             panels.append(panel)
         }
+        NSApp.activate(ignoringOtherApps: true)
         NSCursor.crosshair.set()
     }
 
@@ -385,6 +386,7 @@ final class WindowPicker {
             panel.makeFirstResponder(view)
             panels.append(panel)
         }
+        NSApp.activate(ignoringOtherApps: true)
         NSCursor.crosshair.set()
     }
 
